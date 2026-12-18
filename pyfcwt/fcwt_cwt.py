@@ -79,8 +79,11 @@ class PyFCWT:
         Number of threads used by FFTW.  ``-1`` (default) uses half
         of the available CPU cores.
     norm : bool, optional
-        If ``True`` (default), normalise the CWT output by the FFT
-        length so that amplitudes are comparable across signal sizes.
+        If ``True`` (default), apply the ``1/N`` inverse-FFT
+        normalisation so that the output is in signal units: a
+        sinusoid of amplitude ``A`` gives ``|W| = A`` at its own
+        frequency, independent of signal length.  If ``False`` the
+        output is ``N`` times larger, where ``N`` is the padded FFT length.
     dtype : {"complex128", "complex64"}, optional
         Precision of the internal FFT buffers and the output array.
         Default is ``"complex128"``.
@@ -158,9 +161,13 @@ class PyFCWT:
         newsize = pyfftw.next_fast_len(size + max_w_size - 1)
 
         if self.mother is None or self.mother.size != newsize:
-            self.mother = self.wavelet.frequency(
+            mother = self.wavelet.frequency(
                 self.frequencies.f[0], newsize, dtype=self.fftw_cdtype
             )
+            # Scale to a peak gain of 2 so that, for an analytic wavelet, a
+            # sinusoid of amplitude A yields |W| = A at its own frequency.
+            mother *= 2.0 / np.abs(mother).max()
+            self.mother = mother
             self.mscale = self.frequencies.s[0]
 
         if input_data.dtype != self.n_fdtype:
@@ -213,7 +220,8 @@ class PyFCWT:
                 scale=s,
                 mscale=self.mscale,
             )
-            self._backward_fft()
+            # Normalisation by 1/N is handled below via ``self.norm``.
+            self._backward_fft(normalise_idft=False)
             cwt[index, :] = self.d[:size]
 
         if self.norm:
@@ -231,18 +239,23 @@ class PyFCWT:
         corresponding frequency-domain std dev is
         ``sigma_f = 1 / (2 * pi * sigma_t)``.
 
+        Every daughter wavelet is a frequency-scaled copy of the mother
+        (generated at ``self.frequencies.f[0]``), so its bandwidth scales
+        with ``f / f_mother``.  With a fixed ``sigma`` this means only the
+        mother has bandwidth ``sigma / n_cycles``; the daughters do not.
+
         Returns
         -------
         np.ndarray
             sigma_f for every frequency in ``self.frequencies.f``.
         """
         n_cycles = self.wavelet.n_cycles
+        f_mother = self.frequencies.f[0]
         if self.wavelet.sigma == -1:
-            # Frequency-adaptive: sigma_f = fc / n_cycles
-            return self.frequencies.f / n_cycles
+            sigma_f_mother = f_mother / n_cycles
         else:
-            # Fixed sigma: sigma_f = sigma / n_cycles  (constant)
-            return np.full_like(self.frequencies.f, self.wavelet.sigma / n_cycles)
+            sigma_f_mother = self.wavelet.sigma / n_cycles
+        return sigma_f_mother * self.frequencies.f / f_mother
 
     def enbw(self) -> np.ndarray:
         """Equivalent noise bandwidth of the wavelet at each analysis
@@ -289,11 +302,13 @@ class PyFCWT:
         return np.abs(cwt_result) ** 2
 
     def psd(self, cwt_result: np.ndarray) -> np.ndarray:
-        """Power spectral density from CWT coefficients.
+        """One-sided power spectral density from CWT coefficients.
 
-        Normalises the power spectrum by the equivalent noise bandwidth
-        (ENBW) of the wavelet at each frequency so the result has
-        units of ``signal_units^2 / Hz``.
+        Computed as ``|W|^2 / (2 * ENBW)``.  The factor of 2 converts the
+        analytic-wavelet power (a sine of amplitude ``A`` gives
+        ``|W|^2 = A^2``) to mean-square power (``A^2 / 2``), so the
+        result matches a one-sided PSD such as ``scipy.signal.welch``
+        and has units of ``signal_units^2 / Hz``.
 
         Parameters
         ----------
@@ -305,13 +320,13 @@ class PyFCWT:
         np.ndarray
             PSD in signal_units^2 / Hz, same shape as *cwt_result*.
         """
-        return self.power(cwt_result) / self.enbw()[:, np.newaxis]
+        return self.power(cwt_result) / (2.0 * self.enbw()[:, np.newaxis])
 
     def asd(self, cwt_result: np.ndarray) -> np.ndarray:
         """Amplitude spectral density from CWT coefficients.
 
-        Square root of the PSD, equivalent to normalising the
-        amplitude by ``sqrt(ENBW)`` at each frequency.  Units are
+        Square root of the one-sided PSD, i.e. the amplitude divided by
+        ``sqrt(2 * ENBW)`` at each frequency.  Units are
         ``signal_units / sqrt(Hz)``.
 
         Parameters
@@ -324,4 +339,4 @@ class PyFCWT:
         np.ndarray
             ASD in signal_units / sqrt(Hz), same shape as *cwt_result*.
         """
-        return self.amplitude(cwt_result) / np.sqrt(self.enbw())[:, np.newaxis]
+        return self.amplitude(cwt_result) / np.sqrt(2.0 * self.enbw())[:, np.newaxis]

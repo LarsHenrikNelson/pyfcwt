@@ -255,12 +255,14 @@ class TestSigmaF:
         np.testing.assert_allclose(sf, expected)
 
     def test_fixed_sigma(self):
-        """Fixed sigma: sigma_f should be constant."""
+        """Fixed sigma only sets the mother bandwidth; daughters are scaled
+        copies, so sigma_f scales with f / f_mother."""
         w = Wavelet(fs=FS, sigma=10)
         f = Frequencies(wavelet=w, f0=1.0, f1=100.0, fn=20, fs=FS)
         fcwt = PyFCWT(wavelet=w, frequencies=f, threads=1)
         sf = fcwt._sigma_f()
-        assert np.all(sf == sf[0])
+        assert sf[0] == pytest.approx(10 / w.n_cycles)
+        np.testing.assert_allclose(sf, sf[0] * f.f / f.f[0])
 
 
 # ------------------------------------------------------------------ #
@@ -288,3 +290,30 @@ class TestCWTCorrectness:
             gain = np.vdot(ref, row) / np.vdot(ref, ref)
             rel_err = np.linalg.norm(row - gain * ref) / np.linalg.norm(row)
             assert rel_err < 5e-3
+
+    @pytest.mark.parametrize("dtype", ["complex64", "complex128"])
+    def test_sine_amplitude_in_signal_units(self, dtype):
+        """A sine of amplitude A at an analysis frequency gives |W| ~= A."""
+        fcwt = _make_fcwt(f0=5.0, f1=80.0, fn=16, dtype=dtype)
+        n = 10000
+        for f in fcwt.frequencies.f[::5]:
+            amp = 3.0
+            sig = amp * _sine(f, n=n)
+            row = fcwt.cwt(sig)[np.argmin(np.abs(fcwt.frequencies.f - f))]
+            np.testing.assert_allclose(np.abs(row[2000:-2000]), amp, rtol=1e-2)
+
+    def test_amplitude_independent_of_length(self):
+        fcwt = _make_fcwt(f0=5.0, f1=80.0, fn=10)
+        f = fcwt.frequencies.f[3]
+        a_short = np.abs(fcwt.cwt(_sine(f, n=4000))[3, 1500:-1500]).mean()
+        a_long = np.abs(fcwt.cwt(_sine(f, n=40000))[3, 1500:-1500]).mean()
+        assert a_short == pytest.approx(a_long, rel=1e-2)
+
+    def test_white_noise_psd_matches_one_sided(self):
+        """psd() of white noise should equal the one-sided PSD 2*sigma^2/fs."""
+        # Bands >= 20 Hz keep the estimator variance to a few percent.
+        fcwt = _make_fcwt(f0=20.0, f1=200.0, fn=6)
+        sigma = 0.5
+        x = np.random.default_rng(1).standard_normal(200_000) * sigma
+        psd = fcwt.psd(fcwt.cwt(x))[:, 5000:-5000].mean(axis=1)
+        np.testing.assert_allclose(psd, 2 * sigma**2 / FS, rtol=0.1)

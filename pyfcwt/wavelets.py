@@ -27,8 +27,10 @@ class Wavelet:
     sigma : int, optional
         Fixed bandwidth parameter.  When set to ``-1`` (the default) the
         bandwidth adapts to the center frequency (frequency-adaptive
-        mode).  Any positive value fixes the bandwidth across all
-        frequencies.
+        mode).  Any positive value fixes the bandwidth of wavelets built
+        with :meth:`time`.  Note that :class:`PyFCWT` builds every
+        daughter wavelet by scaling the mother, so in the transform this
+        only sets the bandwidth at the highest analysis frequency.
     zero_mean : bool, optional
         If ``True`` (default), subtract a correction term so the real
         part of the wavelet has zero mean (admissibility condition).
