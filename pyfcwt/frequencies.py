@@ -23,7 +23,7 @@ class Frequencies:
         Lowest analysis frequency in Hz.
     f1 : float
         Highest analysis frequency in Hz.
-    fn : float
+    fn : int
         Number of frequency bins.
     fs : float
         Sampling rate of the signal in Hz.
@@ -44,7 +44,7 @@ class Frequencies:
         wavelet: Wavelet,
         f0: float,
         f1: float,
-        fn: float,
+        fn: int,
         fs: float,
         scaling: Literal["linear", "log"] = "log",
     ):

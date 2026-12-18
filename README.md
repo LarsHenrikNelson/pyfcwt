@@ -27,12 +27,6 @@ Or with [uv](https://github.com/astral-sh/uv):
 uv add pyfcwt
 ```
 
-### conda-forge
-
-```bash
-conda install -c conda-forge pyfcwt
-```
-
 ## Quick Start
 
 ```python
@@ -50,7 +44,7 @@ freqs = Frequencies(wavelet, f0=1.0, f1=100.0, fn=200, fs=fs, scaling="log")
 fcwt = PyFCWT(wavelet, freqs, threads=-1)
 
 # Run the CWT
-result = fcwt.cwt(signal)  # shape: (200, 1000), complex128
+result = fcwt.cwt(signal)  # shape: (200, 1000), complex64
 
 # Derive spectral quantities
 amplitude = fcwt.amplitude(result)
@@ -70,7 +64,7 @@ Defines the Morlet wavelet. Key parameters:
 | `fs` | — | Sampling rate in Hz |
 | `n_cycles` | `7.0` | Number of cycles (time–frequency trade-off) |
 | `gauss_sd` | `5.0` | Gaussian envelope truncation (std devs each side) |
-| `sigma` | `-1` | Fixed bandwidth (`-1` = frequency-adaptive) |
+| `sigma` | `-1` | Bandwidth of the mother wavelet (`-1` = set by `n_cycles`). `PyFCWT` builds every daughter by scaling the mother, so this does not give a constant bandwidth across frequencies |
 | `zero_mean` | `True` | Enforce zero-mean admissibility condition |
 | `imaginary` | `True` | Complex (analytic) wavelet |
 
@@ -96,8 +90,8 @@ The CWT engine.
 | `wavelet` | — | `Wavelet` instance |
 | `frequencies` | — | `Frequencies` instance |
 | `threads` | `-1` | FFTW threads (`-1` = half of CPU cores) |
-| `norm` | `True` | Normalise output by FFT length |
-| `dtype` | `"complex128"` | `"complex128"` or `"complex64"` |
+| `norm` | `True` | Output in signal units (a sine of amplitude A gives \|W\| = A) |
+| `dtype` | `"complex64"` | `"complex64"` or `"complex128"` |
 
 **Methods:**
 
@@ -106,8 +100,8 @@ The CWT engine.
 | `cwt(signal)` | Complex CWT coefficients `(n_freqs, n_samples)` |
 | `amplitude(cwt)` | `\|W(f,t)\|` |
 | `power(cwt)` | `\|W(f,t)\|²` |
-| `psd(cwt)` | Power spectral density (signal_units² / Hz) |
-| `asd(cwt)` | Amplitude spectral density (signal_units / √Hz) |
+| `psd(cwt)` | One-sided power spectral density (signal_units² / Hz), comparable to `scipy.signal.welch` |
+| `asd(cwt)` | One-sided amplitude spectral density (signal_units / √Hz) |
 | `enbw()` | Equivalent noise bandwidth at each frequency |
 
 ### FFTW Wisdom Utilities
@@ -136,8 +130,7 @@ Benchmarks comparing pyFCWT against the original C++ [fCWT](https://github.com/f
 | pyFCWT            | 0.022s      | 0.044s       | 0.049s       | 0.100s        |
 | PyWavelets        | 0.969s      | 1.978s       | DNR       | DNR        |
 
-> **Note:** Fill in the values above with your own measurements.
-> Run `python benchmarks/bench_pyfcwt_vs_fcwt.py` to generate the table.
+> **Note:** Run `python benchmarks/bench_pyfcwt_vs_fcwt.py` to reproduce the table.
 > Times will vary with CPU, thread count, and whether FFTW wisdom is
 > pre-loaded. The first pyFCWT call includes Numba JIT compilation
 > overhead; subsequent calls are significantly faster.

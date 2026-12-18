@@ -31,8 +31,8 @@ def daughter_wavelet_multiplication(
         Mother wavelet
     scale : float
         Scale to convolve input with
-    threads : int, optional
-        Number of threads to use, by default 1
+    mscale : float
+        Scale of the mother wavelet
     doublesided : bool, optional
         Whether the wavelet is has a doubleside FFT (not in use), by default False
     """
@@ -86,7 +86,7 @@ class PyFCWT:
         output is ``N`` times larger, where ``N`` is the padded FFT length.
     dtype : {"complex128", "complex64"}, optional
         Precision of the internal FFT buffers and the output array.
-        Default is ``"complex128"``.
+        Default is ``"complex64"``.
     """
 
     def __init__(

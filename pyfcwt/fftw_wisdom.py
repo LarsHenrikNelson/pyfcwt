@@ -108,7 +108,11 @@ def load_wisdom() -> None:
     (``~/.pyfcwt/``) and imports them via ``pyfftw.import_wisdom``.
     If no wisdom files are found this is a silent no-op.
     """
-    temp_path = list(config.get_cache_dir().glob("*_wisdom"))
+    # Sort so the tuple order (double, single, long double) matches save_wisdom.
+    temp_path = sorted(
+        config.get_cache_dir().glob("[0-9]*_wisdom"),
+        key=lambda p: int(p.name.split("_")[0]),
+    )
     if len(temp_path) > 0:
         data = []
         for i in temp_path:
