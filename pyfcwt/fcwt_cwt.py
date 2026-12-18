@@ -44,10 +44,17 @@ def daughter_wavelet_multiplication(
     batchsize = endpoint
     maximum = isizef - 1.0
 
+    last = isize - 1
     for q1 in prange(0, int(batchsize)):
         tmp = min(maximum, step * q1)
-
-        output[q1] = input_fft[q1] * mother[int(tmp)]
+        # Linearly interpolate between neighbouring mother bins.  fCWT
+        # truncates to the lower bin, which shifts the daughter spectrum by
+        # a whole bin whenever step * q1 lands just below an integer (e.g. a
+        # scale ratio of 2.9999999999999987 instead of 3).
+        i0 = int(tmp)
+        i1 = min(i0 + 1, last)
+        frac = tmp - i0
+        output[q1] = input_fft[q1] * (mother[i0] + frac * (mother[i1] - mother[i0]))
     # if doublesided:
     #     for q1 in prange(0, int(batchsize)):
     #         tmp = min(mm, step * q1)

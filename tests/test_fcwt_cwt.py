@@ -291,6 +291,21 @@ class TestCWTCorrectness:
             rel_err = np.linalg.norm(row - gain * ref) / np.linalg.norm(row)
             assert rel_err < 5e-3
 
+    def test_scale_ratio_just_below_integer(self):
+        """A scale ratio like 2.9999999999999987 must not shift the daughter
+        spectrum by a bin (truncating the index did, giving ~1.5% error for
+        narrow-band wavelets)."""
+        fs, n = 500.0, 4000
+        w = Wavelet(fs=fs, n_cycles=11.3)
+        f = Frequencies(wavelet=w, f0=20.0, f1=60.0, fn=8, fs=fs)
+        assert f.s[-1] / f.s[0] < 3.0  # the case being guarded against
+        fcwt = PyFCWT(wavelet=w, frequencies=f, dtype="complex128")
+        x = np.random.default_rng(4).standard_normal(n)
+        row = fcwt.cwt(x)[-1][800:-800]
+        ref = np.convolve(x, w.time(f.f[-1]), mode="same")[800:-800]
+        gain = np.vdot(ref, row) / np.vdot(ref, ref)
+        assert np.linalg.norm(row - gain * ref) / np.linalg.norm(row) < 1e-4
+
     @pytest.mark.parametrize("dtype", ["complex64", "complex128"])
     def test_sine_amplitude_in_signal_units(self, dtype):
         """A sine of amplitude A at an analysis frequency gives |W| ~= A."""
