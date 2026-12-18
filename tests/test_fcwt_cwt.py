@@ -261,3 +261,30 @@ class TestSigmaF:
         fcwt = PyFCWT(wavelet=w, frequencies=f, threads=1)
         sf = fcwt._sigma_f()
         assert np.all(sf == sf[0])
+
+
+# ------------------------------------------------------------------ #
+# Numerical correctness (regression tests)
+# ------------------------------------------------------------------ #
+class TestCWTCorrectness:
+    def test_impulse_alignment_all_frequencies(self):
+        """An impulse must peak at the same sample for every frequency."""
+        n = 20000
+        fcwt = _make_fcwt(f0=1.0, f1=100.0, fn=12)
+        sig = np.zeros(n)
+        sig[n // 2] = 1.0
+        peaks = np.argmax(np.abs(fcwt.cwt(sig)), axis=1)
+        np.testing.assert_array_equal(peaks, n // 2)
+
+    def test_matches_direct_convolution(self):
+        """Each row should match a direct time-domain convolution with the
+        corresponding Morlet wavelet, up to a scalar gain."""
+        n = 8000
+        fcwt = _make_fcwt(f0=2.0, f1=100.0, fn=8)
+        x = np.random.default_rng(0).standard_normal(n)
+        result = fcwt.cwt(x)
+        for row, f in zip(result, fcwt.frequencies.f):
+            ref = np.convolve(x, fcwt.wavelet.time(f), mode="same")
+            gain = np.vdot(ref, row) / np.vdot(ref, ref)
+            rel_err = np.linalg.norm(row - gain * ref) / np.linalg.norm(row)
+            assert rel_err < 5e-3

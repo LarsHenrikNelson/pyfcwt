@@ -132,12 +132,21 @@ class Wavelet:
             wavelet representation.
         """
         wavelet = self.time(fc)
+        if wavelet.size > size:
+            raise ValueError(
+                f"size ({size}) must be at least the wavelet length ({wavelet.size})"
+            )
         a = pyfftw.zeros_aligned(size, dtype=dtype)
         b = pyfftw.zeros_aligned(size, dtype=dtype)
 
         # Plan BEFORE filling a — FFTW_MEASURE destroys buffer contents.
         forward_fft = pyfftw.FFTW(a, b, threads=1)
-        a[: wavelet.size] = wavelet
+        # Place the wavelet centre at sample 0 (negative times wrap to the
+        # end of the buffer) so the spectrum has zero linear phase.  This
+        # keeps every scaled daughter wavelet aligned with the input signal.
+        half = wavelet.size // 2
+        a[: half + 1] = wavelet[half:]
+        a[size - half :] = wavelet[:half]
         forward_fft()
         if self.imaginary:
             return b

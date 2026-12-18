@@ -198,7 +198,6 @@ class PyFCWT:
             self.Ihat[newsize // 2 + 1 :] = np.conjugate(self.b[1 : newsize // 2 + 1][::-1])
 
         self.c[:] = 0
-        mother_half_len = self.wavelet.length(self.frequencies.f[0]) // 2
         n_scales = self.frequencies.s.size
         cwt = np.zeros((n_scales, size), dtype=self.n_cdtype)
         # Iterate from largest scale (lowest freq, smallest batchsize) to
@@ -215,11 +214,7 @@ class PyFCWT:
                 mscale=self.mscale,
             )
             self._backward_fft()
-
-            if not self.wavelet.imaginary:
-                cwt[index, :] = self.d[:size]
-            else:
-                cwt[index, :] = self.d[mother_half_len : size + mother_half_len]
+            cwt[index, :] = self.d[:size]
 
         if self.norm:
             cwt /= newsize
