@@ -347,3 +347,12 @@ class TestCWTCorrectness:
         fcwt = _make_fcwt()
         with pytest.raises(ValueError):
             fcwt.cwt(np.zeros((2, 100)))
+
+    def test_planner_effort_does_not_change_result(self):
+        w = Wavelet(fs=FS)
+        f = Frequencies(wavelet=w, f0=1.0, f1=100.0, fn=10, fs=FS)
+        x = np.random.default_rng(3).standard_normal(N_SAMPLES)
+        measure = PyFCWT(w, f, dtype="complex128").cwt(x)
+        estimate = PyFCWT(w, f, dtype="complex128", planner_effort="FFTW_ESTIMATE")
+        assert estimate.planner_effort == "FFTW_ESTIMATE"
+        np.testing.assert_allclose(estimate.cwt(x), measure, rtol=1e-9, atol=1e-12)

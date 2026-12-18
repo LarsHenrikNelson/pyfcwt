@@ -92,6 +92,7 @@ The CWT engine.
 | `threads` | `-1` | FFTW threads (`-1` = half of CPU cores) |
 | `norm` | `True` | Output in signal units (a sine of amplitude A gives \|W\| = A) |
 | `dtype` | `"complex64"` | `"complex64"` or `"complex128"` |
+| `planner_effort` | `"FFTW_MEASURE"` | FFTW planning effort. `"FFTW_ESTIMATE"` plans instantly but runs a little slower |
 
 **Methods:**
 

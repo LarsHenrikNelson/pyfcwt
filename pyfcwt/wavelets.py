@@ -141,8 +141,9 @@ class Wavelet:
         a = pyfftw.zeros_aligned(size, dtype=dtype)
         b = pyfftw.zeros_aligned(size, dtype=dtype)
 
-        # Plan BEFORE filling a — FFTW_MEASURE destroys buffer contents.
-        forward_fft = pyfftw.FFTW(a, b, threads=1)
+        # A one-off transform: FFTW_MEASURE planning would cost far more
+        # than it saves.  FFTW_ESTIMATE also leaves the buffers untouched.
+        forward_fft = pyfftw.FFTW(a, b, flags=("FFTW_ESTIMATE",), threads=1)
         # Place the wavelet centre at sample 0 (negative times wrap to the
         # end of the buffer) so the spectrum has zero linear phase.  This
         # keeps every scaled daughter wavelet aligned with the input signal.

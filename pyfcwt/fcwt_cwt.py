@@ -94,6 +94,13 @@ class PyFCWT:
     dtype : {"complex128", "complex64"}, optional
         Precision of the internal FFT buffers and the output array.
         Default is ``"complex64"``.
+    planner_effort : {"FFTW_ESTIMATE", "FFTW_MEASURE", "FFTW_PATIENT", "FFTW_EXHAUSTIVE"}, optional
+        FFTW planning effort for the forward and inverse transforms.
+        Plans are made on the first call for each padded signal length.
+        ``"FFTW_MEASURE"`` (default) takes up to a few seconds to plan and
+        then runs fastest; ``"FFTW_ESTIMATE"`` plans almost instantly
+        and runs somewhat slower.  Saved wisdom (:func:`load_wisdom`)
+        removes the planning cost for sizes seen before.
     """
 
     def __init__(
@@ -103,6 +110,9 @@ class PyFCWT:
         threads: int = -1,
         norm: bool = True,
         dtype: Literal["complex128", "complex64"] = "complex64",
+        planner_effort: Literal[
+            "FFTW_ESTIMATE", "FFTW_MEASURE", "FFTW_PATIENT", "FFTW_EXHAUSTIVE"
+        ] = "FFTW_MEASURE",
     ):
         self.frequencies = frequencies
         self.wavelet = wavelet
@@ -113,6 +123,7 @@ class PyFCWT:
         else:
             self.threads = threads
         self.norm = norm
+        self.planner_effort = planner_effort
         if dtype == "complex128":
             self.fftw_fdtype = "float64"
             self.fftw_cdtype = "complex128"
@@ -197,10 +208,14 @@ class PyFCWT:
 
             # Plan BEFORE filling buffers — FFTW_MEASURE destroys contents.
             self._forward_fft = pyfftw.FFTW(
-                self.a, self.b, threads=self.threads
+                self.a, self.b, flags=(self.planner_effort,), threads=self.threads
             )
             self._backward_fft = pyfftw.FFTW(
-                self.c, self.d, direction="FFTW_BACKWARD", threads=self.threads
+                self.c,
+                self.d,
+                direction="FFTW_BACKWARD",
+                flags=(self.planner_effort,),
+                threads=self.threads,
             )
             self._cached_size = newsize
 
