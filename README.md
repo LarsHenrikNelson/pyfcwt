@@ -13,6 +13,7 @@ pyFCWT is a **pure-Python** port of [fCWT](https://github.com/fastlib/fCWT) that
 - **FFTW wisdom** — save and reload FFTW plans to skip the planning overhead on subsequent runs.
 - **Flexible frequency grids** — linear or logarithmic spacing between any two frequencies.
 - **Spectral utilities** — built-in methods for amplitude, power, PSD, and ASD directly from CWT coefficients.
+- **Superlets** — superlet transform (SLT), adaptive (ASLT) and fractional adaptive (FASLT) variants from Moca et al. (2021), built on the same fast CWT engine.
 - **Single & double precision** — choose `complex64` or `complex128` to trade accuracy for speed/memory.
 
 ## Installation
@@ -104,6 +105,32 @@ The CWT engine.
 | `psd(cwt)` | One-sided power spectral density (signal_units² / Hz), comparable to `scipy.signal.welch` |
 | `asd(cwt)` | One-sided amplitude spectral density (signal_units / √Hz) |
 | `enbw()` | Equivalent noise bandwidth at each frequency |
+
+### `Superlet`
+
+Superlet transform from [Moca et al., *Time-frequency super-resolution with superlets*, Nature Communications 12, 337 (2021)](https://doi.org/10.1038/s41467-020-20539-9). A superlet combines several Morlet wavelets at the same frequency, with increasing numbers of cycles, using a geometric mean: short wavelets give time resolution, long ones frequency resolution.
+
+```python
+from pyfcwt import Superlet
+
+sl = Superlet(fs=1000.0, f0=1.0, f1=100.0, fn=200, base_cycles=3, order=(1, 30))
+result = sl.transform(signal)  # shape: (200, n_samples), float32, signal units
+power = sl.power(result)
+# sl.f holds the frequencies (descending) and sl.orders the order at each one
+```
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `fs`, `f0`, `f1`, `fn` | — | Sampling rate and frequency grid, as for `Frequencies` |
+| `base_cycles` | `3.0` | Cycles `c1` of the shortest wavelet, **in the paper's convention** (Gaussian SD = c / (5 f)); `superlet_cycles_to_n_cycles` converts to `Wavelet.n_cycles` |
+| `order` | `(1, 10)` | A single order (SLT) or a `(min, max)` range that rises linearly with frequency (adaptive SLT) |
+| `mode` | `"multiplicative"` | Cycles grow as `c1 * i` (`"multiplicative"`) or `c1 + i - 1` (`"additive"`) |
+| `fractional` | `True` | Keep non-integer orders (FASLT); `False` rounds them (ASLT) |
+| `scaling` | `"log"` | `"log"` or `"linear"` spacing |
+| `threads`, `dtype`, `gauss_sd` | `-1`, `"complex64"`, `5.0` | Passed to the underlying `PyFCWT` engines and `Wavelet`s |
+| `planner_effort` | `"FFTW_ESTIMATE"` | Each wavelet in the set needs its own FFT size, so measuring plans is rarely worth it |
+
+The output is the geometric mean of `|W|` over each superlet, so a stationary sine of amplitude A gives about A at its frequency. The authors' reference implementation returns the geometric mean of `2|conv|²`, which equals `sl.power(result) / 2`; the two agree to within about 0.3% for superlets of order 5 and above. There is no `psd()`: a geometric mean of noise power is not a linear filter output, so it has no equivalent noise bandwidth.
 
 ### FFTW Wisdom Utilities
 
