@@ -63,3 +63,39 @@ class Frequencies:
             )[::-1]
 
         self.s: np.ndarray = f_to_s(self.f, self.fs, self.wavelet.n_cycles)
+
+    @classmethod
+    def from_array(
+        cls, wavelet: Wavelet, f: np.ndarray, fs: float
+    ) -> "Frequencies":
+        """Build a frequency grid from explicit frequencies.
+
+        Parameters
+        ----------
+        wavelet : Wavelet
+            Wavelet instance whose ``n_cycles`` parameter is used for the
+            frequency-to-scale conversion.
+        f : array_like
+            Positive analysis frequencies in Hz, in any order.  They are
+            stored in descending order like the regular constructor.
+        fs : float
+            Sampling rate of the signal in Hz.
+
+        Returns
+        -------
+        Frequencies
+            A grid with ``scaling`` set to ``"custom"``.
+        """
+        f = np.sort(np.asarray(f, dtype=np.float64).ravel())[::-1]
+        if f.size == 0 or f[-1] <= 0:
+            raise ValueError("f must contain at least one positive frequency")
+        obj = cls.__new__(cls)
+        obj.wavelet = wavelet
+        obj.f0 = float(f[-1])
+        obj.f1 = float(f[0])
+        obj.fn = f.size
+        obj.fs = fs
+        obj.scaling = "custom"
+        obj.f = f
+        obj.s = f_to_s(f, fs, wavelet.n_cycles)
+        return obj

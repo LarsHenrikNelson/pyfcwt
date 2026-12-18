@@ -70,3 +70,24 @@ class TestFrequencyScaleConsistency:
         freq = Frequencies(wavelet=wavelet, f0=1.0, f1=100.0, fn=50, fs=FS, scaling="log")
         expected_s = f_to_s(freq.f, FS, wavelet.n_cycles)
         np.testing.assert_allclose(freq.s, expected_s)
+
+
+class TestFromArray:
+    def test_sorted_descending_with_scales(self, wavelet):
+        from pyfcwt.wavelet_utils import f_to_s
+
+        freq = Frequencies.from_array(wavelet, [5.0, 40.0, 12.0], FS)
+        np.testing.assert_array_equal(freq.f, [40.0, 12.0, 5.0])
+        np.testing.assert_allclose(freq.s, f_to_s(freq.f, FS, wavelet.n_cycles))
+        assert (freq.f0, freq.f1, freq.fn, freq.scaling) == (5.0, 40.0, 3, "custom")
+
+    def test_matches_regular_grid(self, wavelet):
+        regular = Frequencies(wavelet=wavelet, f0=1.0, f1=100.0, fn=20, fs=FS)
+        custom = Frequencies.from_array(wavelet, regular.f[::-1], FS)
+        np.testing.assert_allclose(custom.f, regular.f)
+        np.testing.assert_allclose(custom.s, regular.s)
+
+    @pytest.mark.parametrize("f", [[], [0.0, 10.0], [-1.0]])
+    def test_rejects_empty_or_non_positive(self, wavelet, f):
+        with pytest.raises(ValueError):
+            Frequencies.from_array(wavelet, f, FS)
