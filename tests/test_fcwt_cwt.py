@@ -317,3 +317,18 @@ class TestCWTCorrectness:
         x = np.random.default_rng(1).standard_normal(200_000) * sigma
         psd = fcwt.psd(fcwt.cwt(x))[:, 5000:-5000].mean(axis=1)
         np.testing.assert_allclose(psd, 2 * sigma**2 / FS, rtol=0.1)
+
+    def test_no_stale_data_between_calls(self):
+        """A shorter signal with the same padded length must not pick up
+        samples left over from a longer previous call."""
+        fcwt = _make_fcwt()
+        long_sig = np.random.default_rng(2).standard_normal(1000)
+        short_sig = long_sig[:990]
+        fresh = _make_fcwt().cwt(short_sig)
+        fcwt.cwt(long_sig)
+        np.testing.assert_allclose(fcwt.cwt(short_sig), fresh)
+
+    def test_rejects_non_1d_input(self):
+        fcwt = _make_fcwt()
+        with pytest.raises(ValueError):
+            fcwt.cwt(np.zeros((2, 100)))

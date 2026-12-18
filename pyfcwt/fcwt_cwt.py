@@ -102,7 +102,7 @@ class PyFCWT:
         self.mother = None
         self.mscale = None
         if threads == -1:
-            self.threads: int = int(os.cpu_count()) // 2
+            self.threads: int = max(1, (os.cpu_count() or 2) // 2)
         else:
             self.threads = threads
         self.norm = norm
@@ -156,6 +156,11 @@ class PyFCWT:
             frequency bins in ``self.frequencies`` and *n_samples* is
             ``input_data.size``.
         """
+        input_data = np.asarray(input_data)
+        if input_data.ndim != 1:
+            raise ValueError(
+                f"input_data must be 1-D, got an array with shape {input_data.shape}"
+            )
         size = input_data.size
         max_w_size = self.wavelet.length(self.frequencies.f[-1])
         newsize = pyfftw.next_fast_len(size + max_w_size - 1)
@@ -193,6 +198,9 @@ class PyFCWT:
             self._cached_size = newsize
 
         self.a[:size] = input_data
+        # Clear any tail left over from a longer signal with the same
+        # padded length.
+        self.a[size:] = 0
         self._forward_fft()
 
         self.Ihat[: newsize // 2 + 1] = self.b
