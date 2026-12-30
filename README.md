@@ -122,7 +122,7 @@ power = sl.power(result)
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `fs`, `f0`, `f1`, `fn` | — | Sampling rate and frequency grid, as for `Frequencies` |
-| `base_cycles` | `3.0` | Cycles `c1` of the shortest wavelet, **in the paper's convention** (Gaussian SD = c / (5 f)); `superlet_cycles_to_n_cycles` converts to `Wavelet.n_cycles` |
+| `base_cycles` | `3.0` | Cycles `c1` of the shortest wavelet, **in the paper's convention** (Gaussian SD = c / (5 f)); `pyfcwt.superlets.superlet_cycles_to_n_cycles` converts to `Wavelet.n_cycles` |
 | `order` | `(1, 10)` | A single order (SLT) or a `(min, max)` range that rises linearly with frequency (adaptive SLT) |
 | `mode` | `"multiplicative"` | Cycles grow as `c1 * i` (`"multiplicative"`) or `c1 + i - 1` (`"additive"`) |
 | `fractional` | `True` | Keep non-integer orders (FASLT); `False` rounds them (ASLT) |
